@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Performance Rapport - Ducator ApS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        
+        .metric-card { 
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); 
+            cursor: pointer; 
+            position: relative;
+            border: 1px solid #e2e8f0;
+        }
+        .metric-card:hover { 
+            transform: translateY(-6px); 
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); 
+            border-color: #3b82f6;
+        }
+        
+        .tab-button { border-bottom: 3px solid transparent; transition: all 0.3s ease; white-space: nowrap; }
+        .tab-active { 
+            border-bottom: 3px solid #1e40af; 
+            color: #1e40af; 
+            background-color: #eff6ff;
+        }
+        
+        .modal-overlay { transition: opacity 0.3s ease; }
+        .modal-content { transition: transform 0.3s ease; }
+        .hidden-modal { opacity: 0; pointer-events: none; }
+        .hidden-modal .modal-content { transform: scale(0.95); }
+
+        .change-badge {
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 9999px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .history-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.85rem 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .history-row:last-child { border-bottom: none; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-5xl mx-auto">
+        
+        <!-- Header -->
+        <header class="bg-white rounded-t-2xl shadow-sm p-6 border-x border-t border-gray-100 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">Performance Rapport</h1>
+                <p class="text-gray-500 font-medium">Ducator ApS | Google Ads & Meta</p>
+            </div>
+            <div class="flex flex-col md:flex-row items-center gap-3">
+                <span class="bg-blue-50 text-blue-600 px-4 py-2 rounded-full text-sm font-semibold" id="dateRangeDisplay">
+                    <i class="far fa-calendar-alt mr-2"></i>--
+                </span>
+            </div>
+        </header>
+
+        <!-- Month Navigation -->
+        <nav class="bg-white border-x border-b border-gray-100 rounded-b-2xl shadow-sm mb-8 flex overflow-x-auto">
+            <button onclick="switchMonth('februar')" id="tab-februar" class="tab-button px-6 md:px-10 py-4 font-bold text-gray-400 hover:text-gray-600 transition-all tab-active">
+                FEBRUAR
+            </button>
+            <button onclick="switchMonth('januar')" id="tab-januar" class="tab-button px-6 md:px-10 py-4 font-bold text-gray-400 hover:text-gray-600 transition-all">
+                JANUAR
+            </button>
+        </nav>
+
+        <!-- KPI Grid (Google Ads) -->
+        <div class="mb-4">
+            <h4 class="text-xs font-bold text-gray-400 uppercase tracking-[0.2em] mb-4">Google Ads Oversigt</h4>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                <div onclick="openModal('impressions')" class="metric-card bg-white p-6 rounded-2xl shadow-sm border-l-4 border-blue-500 group">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1 flex justify-between">Eksponeringer <i class="fas fa-expand-alt text-[10px] mt-1 opacity-20 group-hover:opacity-100 transition-opacity"></i></p>
+                    <div class="flex items-baseline gap-2">
+                        <h3 class="text-2xl font-bold text-gray-800" id="stat-impressions">0</h3>
+                        <span id="change-impressions" class="change-badge"></span>
+                    </div>
+                </div>
+                <div onclick="openModal('clicks')" class="metric-card bg-white p-6 rounded-2xl shadow-sm border-l-4 border-yellow-500 group">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1 flex justify-between">Klik <i class="fas fa-expand-alt text-[10px] mt-1 opacity-20 group-hover:opacity-100 transition-opacity"></i></p>
+                    <div class="flex items-baseline gap-2">
+                        <h3 class="text-2xl font-bold text-gray-800" id="stat-clicks">0</h3>
+                        <span id="change-clicks" class="change-badge"></span>
+                    </div>
+                </div>
+                <div onclick="openModal('conversions')" class="metric-card bg-white p-6 rounded-2xl shadow-sm border-l-4 border-green-500 group">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1 flex justify-between">Konverteringer <i class="fas fa-expand-alt text-[10px] mt-1 opacity-20 group-hover:opacity-100 transition-opacity"></i></p>
+                    <div class="flex items-baseline gap-2">
+                        <h3 class="text-2xl font-bold text-gray-800" id="stat-conversions">0</h3>
+                        <span id="change-conversions" class="change-badge"></span>
+                    </div>
+                </div>
+                <div onclick="openModal('cost')" class="metric-card bg-white p-6 rounded-2xl shadow-sm border-l-4 border-red-500 group">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1 flex justify-between">Total Cost <i class="fas fa-expand-alt text-[10px] mt-1 opacity-20 group-hover:opacity-100 transition-opacity"></i></p>
+                    <div class="flex items-baseline gap-2">
+                        <h3 class="text-2xl font-bold text-gray-800" id="stat-cost">0,00 kr.</h3>
+                        <span id="change-cost" class="change-badge"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Conversion Details Section -->
+        <div class="mb-8">
+            <h4 class="text-xs font-bold text-gray-400 uppercase tracking-[0.2em] mb-4">Konverteringstyper (Google Ads)</h4>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div onclick="openModal('conv_calls')" class="metric-card flex flex-col items-center p-4 bg-blue-50 rounded-2xl border border-blue-100 group">
+                    <div class="w-10 h-10 bg-blue-500 text-white rounded-xl flex items-center justify-center text-lg mb-3 shadow-sm group-hover:scale-110 transition-transform">
+                        <i class="fas fa-phone-volume"></i>
+                    </div>
+                    <p class="text-[10px] font-bold text-blue-600 uppercase mb-1">Opkald</p>
+                    <p class="text-xl font-bold text-gray-800" id="stat-calls">0</p>
+                </div>
+                <div onclick="openModal('conv_web')" class="metric-card flex flex-col items-center p-4 bg-indigo-50 rounded-2xl border border-indigo-100 group">
+                    <div class="w-10 h-10 bg-indigo-500 text-white rounded-xl flex items-center justify-center text-lg mb-3 shadow-sm group-hover:scale-110 transition-transform">
+                        <i class="fas fa-envelope"></i>
+                    </div>
+                    <p class="text-[10px] font-bold text-indigo-600 uppercase mb-1">E-mail</p>
+                    <p class="text-xl font-bold text-gray-800" id="stat-website-clicks">0</p>
+                </div>
+                <div onclick="openModal('conv_forms')" class="metric-card flex flex-col items-center p-4 bg-green-50 rounded-2xl border border-green-100 group">
+                    <div class="w-10 h-10 bg-green-500 text-white rounded-xl flex items-center justify-center text-lg mb-3 shadow-sm group-hover:scale-110 transition-transform">
+                        <i class="fas fa-file-contract"></i>
+                    </div>
+                    <p class="text-[10px] font-bold text-green-600 uppercase mb-1">Formularer</p>
+                    <p class="text-xl font-bold text-gray-800" id="stat-forms">0</p>
+                </div>
+                <div onclick="openModal('directions')" class="metric-card flex flex-col items-center p-4 bg-amber-50 rounded-2xl border border-amber-100 group">
+                    <div class="w-10 h-10 bg-amber-500 text-white rounded-xl flex items-center justify-center text-lg mb-3 shadow-sm group-hover:scale-110 transition-transform">
+                        <i class="fas fa-map-marked-alt"></i>
+                    </div>
+                    <p class="text-[10px] font-bold text-amber-600 uppercase mb-1">Ruter</p>
+                    <p class="text-xl font-bold text-gray-800" id="stat-directions">0</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Meta Data Section -->
+        <div class="mb-8">
+            <h4 class="text-xs font-bold text-gray-400 uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
+                <i class="fab fa-facebook text-blue-600"></i> Meta Ads (Facebook & Instagram)
+            </h4>
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="grid grid-cols-1 md:grid-cols-3 border-b border-gray-100">
+                    <div class="p-6 text-center border-r border-gray-100">
+                        <p class="text-[10px] font-bold text-gray-400 uppercase mb-1">Total Forbrug</p>
+                        <p class="text-2xl font-bold text-gray-800" id="meta-total-spent">0,00 kr.</p>
+                    </div>
+                    <div class="p-6 text-center border-r border-gray-100">
+                        <p class="text-[10px] font-bold text-gray-400 uppercase mb-1">Eksponeringer</p>
+                        <p class="text-2xl font-bold text-gray-800" id="meta-total-impressions">0</p>
+                    </div>
+                    <div class="p-6 text-center">
+                        <p class="text-[10px] font-bold text-gray-400 uppercase mb-1">Klik</p>
+                        <p class="text-2xl font-bold text-gray-800" id="meta-total-clicks">0</p>
+                    </div>
+                </div>
+                <div class="p-6 overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead>
+                            <tr class="text-[10px] font-bold text-gray-400 uppercase tracking-wider border-b">
+                                <th class="pb-3 px-2">Kampagne</th>
+                                <th class="pb-3 px-2 text-right">Eksponeringer</th>
+                                <th class="pb-3 px-2 text-right">Reach</th>
+                                <th class="pb-3 px-2 text-right">Klik</th>
+                                <th class="pb-3 px-2 text-right">CTR</th>
+                                <th class="pb-3 px-2 text-right">CPC</th>
+                                <th class="pb-3 px-2 text-right">Cost</th>
+                            </tr>
+                        </thead>
+                        <tbody id="meta-campaign-rows" class="divide-y divide-gray-50">
+                            <!-- Rows injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comments Section -->
+        <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 mb-8">
+            <h4 class="text-lg font-bold text-gray-800 mb-4 uppercase tracking-widest text-sm flex items-center gap-2">
+                <i class="fas fa-comment-alt text-blue-500 text-xs"></i> Kommentarer
+            </h4>
+            <div class="bg-blue-50/50 p-6 rounded-xl border border-blue-100">
+                <p class="text-gray-700 leading-relaxed text-sm" id="stat-comments">
+                    Indlæser kommentarer...
+                </p>
+            </div>
+        </div>
+
+        <footer class="mt-12 pb-8 text-center text-gray-400 text-sm">
+            <p>&copy; 2026 Ducator ApS Performance Rapport | Baseret på Google Ads & Meta data</p>
+        </footer>
+    </div>
+
+    <!-- Global Modal Overlay -->
+    <div id="modalOverlay" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 modal-overlay hidden-modal" onclick="closeModal(event)">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl modal-content p-8 relative max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+            <button onclick="closeModal(event)" class="absolute top-6 right-6 text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+            <div id="modalIconContainer" class="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl mb-6"></div>
+            <h2 id="modalTitle" class="text-2xl font-bold text-gray-800 mb-2"></h2>
+            <p id="modalDefinition" class="text-gray-600 text-sm leading-relaxed mb-6 italic"></p>
+            
+            <div class="bg-gray-50 rounded-2xl p-6 mb-6">
+                <div class="flex justify-between items-end mb-4">
+                    <p class="text-xs font-bold text-gray-400 uppercase">Status valgt periode</p>
+                    <div class="flex flex-col items-end">
+                        <p id="modalValue" class="text-3xl font-bold text-gray-800"></p>
+                        <span id="modalValueChange" class="change-badge mt-1"></span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="space-y-4">
+                <h4 class="font-bold text-gray-900 text-sm uppercase tracking-wide border-b pb-2">Sammenligning med tidligere</h4>
+                <div id="modalHistoryContainer" class="divide-y divide-gray-100"></div>
+            </div>
+
+            <button onclick="closeModal(event)" class="w-full mt-8 bg-gray-800 text-white font-bold py-4 rounded-xl hover:bg-gray-900 transition-colors">
+                Luk vindue
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let currentMonth = 'februar';
+        const monthOrder = ['januar', 'februar'];
+        
+        const data = {
+            januar: {
+                dateRange: "1. jan 2026 - 31. jan 2026",
+                impressions: "7.907", clicks: "323", cost: "1.485,27 kr.", conversions: "70", cpa: "21,22 kr.",
+                conversionTypes: { calls: "12", websiteClicks: "3", forms: "1", directions: "54" },
+                comments: "Januar var en effektiv måned med fokus på værksteds-kampagnen. Med 70 konverteringer og en CPA på ca. 21 kr. har vi opnået en stærk start på året. På Meta fangede Remarketing-kampagnen mange brugere, selvom klikprisen der var høj.",
+                meta: {
+                    totalSpent: "978,77 kr.", totalImpr: "118.752", totalClicks: "355",
+                    campaigns: [
+                        { name: "Iphone | MG: Alle lokalt", impr: "56.727", reach: "4.234", clicks: "179", ctr: "0,32%", cpc: "2,28 kr.", spent: "407,26 kr." },
+                        { name: "Playstation | MG: Alle lokalt", impr: "42.294", reach: "4.370", clicks: "172", ctr: "0,41%", cpc: "2,16 kr.", spent: "371,05 kr." },
+                        { name: "Remarketing", impr: "19.731", reach: "13.480", clicks: "4", ctr: "0,02%", cpc: "50,12 kr.", spent: "200,46 kr." }
+                    ]
+                },
+                changes: null
+            },
+            februar: {
+                dateRange: "1. feb 2026 - 28. feb 2026",
+                impressions: "96.677", clicks: "647", cost: "3.207,40 kr.", conversions: "54", cpa: "59,40 kr.",
+                conversionTypes: { calls: "4", websiteClicks: "1", forms: "1", directions: "48" },
+                comments: "I februar testede vi en Performance Max-kampagne til shoppen, som desværre ikke gav et positivt afkast, og den er derfor slukket nu. Performance Max til værkstedet fortsætter dog med at levere rutevejledninger stabilt. Vi har set en stor stigning i visninger (impressions), men prisen pr. konvertering er steget som følge af shoppens Performance Max test.",
+                meta: {
+                    totalSpent: "1.395,33 kr.", totalImpr: "136.245", totalClicks: "717",
+                    campaigns: [
+                        { name: "Iphone | MG: Alle lokalt", impr: "105.621", reach: "6.225", clicks: "532", ctr: "0,50%", cpc: "1,94 kr.", spent: "1.034,12 kr." },
+                        { name: "Playstation | MG: Alle lokalt", impr: "30.624", reach: "4.325", clicks: "185", ctr: "0,60%", cpc: "1,95 kr.", spent: "361,21 kr." }
+                    ]
+                },
+                changes: {
+                    impressions: { val: '+1.122%', pos: true }, 
+                    clicks: { val: '+100%', pos: true }, 
+                    conversions: { val: '-23%', pos: false }, 
+                    cost: { val: '+116%', pos: false }
+                }
+            }
+        };
+
+        const modalMeta = {
+            impressions: { icon: 'fa-search', color: 'blue', def: 'Visninger af dine annoncer på Google Ads.' },
+            clicks: { icon: 'fa-mouse-pointer', color: 'yellow', def: 'Antallet af brugere der har klikket på annoncen.' },
+            conversions: { icon: 'fa-shopping-cart', color: 'green', def: 'Samlet antal værdifulde handlinger (Opkald, Formularer, Ruter).' },
+            cost: { icon: 'fa-coins', color: 'red', def: 'Samlet annonce-investering på Google Ads.' },
+            conv_calls: { icon: 'fa-phone-volume', color: 'blue', def: 'Antal gange brugere har klikket for at ringe direkte fra annoncen.' },
+            conv_web: { icon: 'fa-envelope', color: 'indigo', def: 'Antal gange brugere har klikket på jeres e-mail link på hjemmesiden.' },
+            conv_forms: { icon: 'fa-file-contract', color: 'green', def: 'Antallet af indsendte kontaktformularer via jeres hjemmeside.' },
+            directions: { icon: 'fa-map-marked-alt', color: 'amber', def: 'Antal gange potentielle kunder har anmodet om rutevejledning til værkstedet.' }
+        };
+
+        function parseVal(str) {
+            if (!str) return 0;
+            let cleaned = str.toString().replace(' kr.', '').replace('%', '').replace(/\./g, '').replace(',', '.').trim();
+            return parseFloat(cleaned) || 0;
+        }
+
+        function openModal(metricType) {
+            const currentIdx = monthOrder.indexOf(currentMonth);
+            const mData = data[currentMonth];
+            const meta = modalMeta[metricType] || { icon: 'fa-info', color: 'blue', def: 'Info' };
+            const overlay = document.getElementById('modalOverlay');
+            const iconContainer = document.getElementById('modalIconContainer');
+            const title = document.getElementById('modalTitle');
+            const def = document.getElementById('modalDefinition');
+            const value = document.getElementById('modalValue');
+            const valueChange = document.getElementById('modalValueChange');
+            const historyContainer = document.getElementById('modalHistoryContainer');
+
+            const titles = { 
+                impressions: 'Eksponeringer', clicks: 'Klik', conversions: 'Konverteringer', 
+                cost: 'Total Cost', conv_calls: 'Telefon Opkald', conv_web: 'E-mail Klik', 
+                conv_forms: 'Kontaktformularer', directions: 'Rutevejledninger' 
+            };
+            const colors = { blue: 'bg-blue-100 text-blue-600', yellow: 'bg-yellow-100 text-yellow-600', green: 'bg-green-100 text-green-700', red: 'bg-red-100 text-red-600', indigo: 'bg-indigo-100 text-indigo-600', amber: 'bg-amber-100 text-amber-600' };
+
+            iconContainer.className = `w-16 h-16 rounded-2xl flex items-center justify-center text-2xl mb-6 ${colors[meta.color]}`;
+            iconContainer.innerHTML = `<i class="fas ${meta.icon}"></i>`;
+            title.innerText = titles[metricType];
+            def.innerText = meta.def;
+            
+            // Get current value
+            let val = "";
+            if (metricType.startsWith('conv_')) {
+                const subType = metricType.replace('conv_', '');
+                val = mData.conversionTypes[subType === 'web' ? 'websiteClicks' : subType];
+            } else if (metricType === 'directions') {
+                val = mData.conversionTypes.directions;
+            } else {
+                val = mData[metricType];
+            }
+            value.innerText = val;
+
+            const change = mData.changes ? mData.changes[metricType] : null;
+            if (change) {
+                valueChange.style.display = 'inline-flex';
+                valueChange.className = `change-badge mt-1 ${change.pos ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`;
+                valueChange.innerHTML = `<i class="fas fa-arrow-${change.val.startsWith('+') ? 'up' : 'down'} mr-1"></i> ${change.val} vs forrige måned`;
+            } else { valueChange.style.display = 'none'; }
+
+            historyContainer.innerHTML = '';
+            monthOrder.slice(0, currentIdx).reverse().forEach(mon => {
+                let hVal = "";
+                if (metricType.startsWith('conv_')) {
+                    const subType = metricType.replace('conv_', '');
+                    hVal = data[mon].conversionTypes[subType === 'web' ? 'websiteClicks' : subType];
+                } else if (metricType === 'directions') {
+                    hVal = data[mon].conversionTypes.directions;
+                } else {
+                    hVal = data[mon][metricType];
+                }
+                const row = document.createElement('div');
+                row.className = 'history-row';
+                row.innerHTML = `<span class="text-xs font-bold text-gray-500 uppercase">${mon}</span><span class="text-sm font-bold text-gray-700">${hVal}</span>`;
+                historyContainer.appendChild(row);
+            });
+
+            overlay.classList.remove('hidden-modal');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() {
+            document.getElementById('modalOverlay').classList.add('hidden-modal');
+            document.body.style.overflow = 'auto';
+        }
+
+        function switchMonth(month) {
+            currentMonth = month;
+            const m = data[month];
+            
+            document.getElementById('dateRangeDisplay').innerHTML = `<i class="far fa-calendar-alt mr-2"></i>${m.dateRange}`;
+            document.getElementById('stat-impressions').innerText = m.impressions;
+            document.getElementById('stat-clicks').innerText = m.clicks;
+            document.getElementById('stat-conversions').innerText = m.conversions;
+            document.getElementById('stat-cost').innerText = m.cost;
+            document.getElementById('stat-calls').innerText = m.conversionTypes.calls;
+            document.getElementById('stat-website-clicks').innerText = m.conversionTypes.websiteClicks;
+            document.getElementById('stat-forms').innerText = m.conversionTypes.forms;
+            document.getElementById('stat-directions').innerText = m.conversionTypes.directions;
+            document.getElementById('stat-comments').innerText = m.comments;
+
+            document.getElementById('meta-total-spent').innerText = m.meta.totalSpent;
+            document.getElementById('meta-total-impressions').innerText = m.meta.totalImpr;
+            document.getElementById('meta-total-clicks').innerText = m.meta.totalClicks;
+            
+            const metaRows = document.getElementById('meta-campaign-rows');
+            metaRows.innerHTML = '';
+            m.meta.campaigns.forEach(c => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="py-3 px-2 font-semibold text-gray-700">${c.name}</td>
+                    <td class="py-3 px-2 text-right text-gray-600">${c.impr}</td>
+                    <td class="py-3 px-2 text-right text-gray-600">${c.reach}</td>
+                    <td class="py-3 px-2 text-right text-gray-600">${c.clicks}</td>
+                    <td class="py-3 px-2 text-right font-medium text-blue-600">${c.ctr}</td>
+                    <td class="py-3 px-2 text-right text-gray-600">${c.cpc}</td>
+                    <td class="py-3 px-2 text-right font-bold text-gray-800">${c.spent}</td>
+                `;
+                metaRows.appendChild(row);
+            });
+
+            if (m.changes) {
+                ['impressions', 'clicks', 'conversions', 'cost'].forEach(id => {
+                    if (m.changes[id]) {
+                        const badgeId = `change-${id}`;
+                        const badge = document.getElementById(badgeId);
+                        badge.style.display = 'inline-flex';
+                        badge.className = `change-badge ${m.changes[id].pos ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`;
+                        badge.innerHTML = `<i class="fas fa-arrow-${m.changes[id].val.startsWith('+') ? 'up' : 'down'} mr-1"></i> ${m.changes[id].val}`;
+                    }
+                });
+            } else {
+                ['change-impressions', 'change-clicks', 'change-conversions', 'change-cost'].forEach(id => {
+                    document.getElementById(id).style.display = 'none';
+                });
+            }
+
+            monthOrder.forEach(mon => document.getElementById(`tab-${mon}`).classList.remove('tab-active'));
+            document.getElementById(`tab-${month}`).classList.add('tab-active');
+        }
+
+        window.onload = () => switchMonth('februar');
+    </script>
+</body>
+</html>
